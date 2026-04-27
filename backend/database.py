@@ -3,26 +3,26 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from dotenv import load_dotenv
 
-# Loads variables from your .env file into the environment
 load_dotenv()
 
-# Build the database connection string from your .env variables
-DB_URL = (
-    f"postgresql+psycopg://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
-    f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
-)
+# Railway provides DATABASE_URL as one string
+# Locally you use individual DB_HOST, DB_PORT, etc.
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-# Create the database engine (the actual connection)
+if DATABASE_URL:
+    # Railway's URL starts with postgres:// but SQLAlchemy needs postgresql+psycopg://
+    DB_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+else:
+    # Local development using individual variables
+    DB_URL = (
+        f"postgresql+psycopg://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
+        f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
+    )
+
 engine = create_engine(DB_URL, echo=False)
-
-# SessionLocal is a factory for creating database sessions
 SessionLocal = sessionmaker(bind=engine)
-
-# Base class for ORM models (used later)
 Base = declarative_base()
 
-# This function gives each API request its own database session
-# and closes it when the request is done
 def get_db():
     db = SessionLocal()
     try:
@@ -30,7 +30,6 @@ def get_db():
     finally:
         db.close()
 
-# Quick test to confirm database is reachable
 def verify_connection():
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
