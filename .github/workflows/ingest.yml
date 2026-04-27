@@ -1,0 +1,16 @@
+name: Daily Ingestion
+
+on:
+  schedule:
+    - cron: "0 6 * * *"    # Runs every day at 6am UTC (11:30am IST)
+  workflow_dispatch:         # Adds a "Run workflow" button in GitHub UI for manual testing
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger ingestion endpoint
+        run: |
+          curl -X POST "${{ secrets.API_URL }}/ingest/run" \
+            -H "Content-Type: application/json" \
+            --fail --silent --show-error
