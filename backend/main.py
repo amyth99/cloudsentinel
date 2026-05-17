@@ -48,12 +48,14 @@ def metrics_summary():
         "resolved_pct": 0.0
     }
 
-@app.post("/ingest/demo")
-def ingest_demo():
-    """Triggers demo anomaly injection — placeholder for now"""
-    return {"status": "queued", "message": "Demo injection not yet implemented"}
+from backend.ingestion.azure_collector import fetch_recent_costs
+from backend.ingestion.db_writer import upsert_billing_records
 
 @app.post("/ingest/run")
-def ingest_run():
-    """Called by GitHub Actions daily scheduler — placeholder for now"""
-    return {"status": "ok", "message": "Ingestion not yet implemented"}
+async def run_ingestion():
+    try:
+        records = fetch_recent_costs(lookback_days=2)
+        upsert_billing_records(records)
+        return {"status": "success", "records_processed": len(records)}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}
