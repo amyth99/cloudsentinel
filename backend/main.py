@@ -48,8 +48,8 @@ def metrics_summary():
         "resolved_pct": 0.0
     }
 
-from backend.ingestion.azure_collector import fetch_recent_costs
-from backend.ingestion.db_writer import upsert_billing_records
+from ingestion.azure_collector import fetch_recent_costs
+from ingestion.db_writer import upsert_billing_records
 
 @app.post("/ingest/run")
 async def run_ingestion():
