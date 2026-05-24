@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Trigger ingestion
         run: |
-          curl -X POST https://cloudsentinel-production-5006.up.railway.app//ingest/run \
+          curl -X POST https://cloudsentinel-api.onrender.com/ingest/run \
             -H "Content-Type: application/json" \
             --max-time 120 \
             --retry 2
