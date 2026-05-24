@@ -64,7 +64,7 @@ def run_detection(db: Session = Depends(get_db)):
         df = pd.read_csv(csv_path)
 
         # Run ensemble
-        ensemble = EnsembleDetector(score_threshold=0.20)
+        ensemble = EnsembleDetector(score_threshold=0.20, skip_prophet=True)
         results = ensemble.run(df)
 
         # Filter to anomalies only
