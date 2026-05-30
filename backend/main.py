@@ -1,6 +1,7 @@
 import sys
 import os
 import uuid
+import json
 from datetime import datetime
 
 from fastapi import FastAPI, Depends
@@ -12,7 +13,7 @@ from database import get_db, verify_connection
 # Add project root to path so ml package is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-app = FastAPI(title="CloudSentinel API", version="0.2.0")
+app = FastAPI(title="CloudSentinel API", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,13 +28,13 @@ def startup():
     verify_connection()
 
 
-# ── Health ──────────────────────────────────────────────
+# ── Health ──────────────────────────────────────────────────
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.2.0"}
+    return {"status": "ok", "version": "0.3.0"}
 
 
-# ── Ingestion ───────────────────────────────────────────
+# ── Ingestion ───────────────────────────────────────────────
 from ingestion.azure_collector import fetch_recent_costs
 from ingestion.db_writer import upsert_billing_records
 
@@ -48,23 +49,24 @@ async def run_ingestion():
         return {"status": "error", "detail": str(e)}
 
 
-# ── Detection ──────────────────────────────────────────
+# ── Detection ──────────────────────────────────────────────
 @app.post("/detect/run")
 def run_detection(db: Session = Depends(get_db)):
     """
     Run the ensemble anomaly detector on synthetic billing data,
-    then write detected anomalies to the anomalies table in Neon.
+    compute SHAP explanations, and write results to the anomalies table.
     """
     import pandas as pd
     from ml.ensemble import EnsembleDetector
+    from ml.explainer import compute_shap_for_anomalies, format_shap_summary
 
     try:
-        # Load synthetic data (the primary data source for the capstone)
+        # Load synthetic data
         csv_path = os.path.join(os.path.dirname(__file__), "..", "data", "synthetic_billing.csv")
         df = pd.read_csv(csv_path)
 
-        # Run ensemble
-        ensemble = EnsembleDetector(score_threshold=0.20, skip_prophet=True)
+        # Run ensemble (tiered strategy: IQR | (Z-score AND IF))
+        ensemble = EnsembleDetector(skip_prophet=True)
         results = ensemble.run(df)
 
         # Filter to anomalies only
@@ -73,50 +75,67 @@ def run_detection(db: Session = Depends(get_db)):
         if len(anomalies) == 0:
             return {"status": "success", "anomalies_detected": 0, "anomalies_written": 0}
 
+        # Compute SHAP explanations using the fitted IF models
+        print("[7] Computing SHAP explanations...")
+        anomaly_mask = results["ensemble_anomaly"]
+        shap_result = compute_shap_for_anomalies(
+            ensemble.iforest, results, anomaly_mask
+        )
+
         # Clear previous detection results
         db.execute(text("DELETE FROM anomalies"))
 
-        # Build detector_flags and write each anomaly
         insert_sql = text("""
             INSERT INTO anomalies (
                 id, billing_date, service_id, service_name, region,
                 actual_cost, predicted_cost, deviation_pct, severity,
-                detector_flags, confidence_score, status, detected_at
+                detector_flags, confidence_score, shap_features,
+                status, detected_at
             ) VALUES (
                 :id, :billing_date, :service_id, :service_name, :region,
                 :actual_cost, :predicted_cost, :deviation_pct, :severity,
-                :detector_flags, :confidence_score, :status, :detected_at
+                :detector_flags, :confidence_score, :shap_features,
+                :status, :detected_at
             )
         """)
 
         written = 0
         for _, row in anomalies.iterrows():
-            # Build detector flags
+            row_idx = row.name  # original DataFrame index
+
+            # Build detector flags (all 3 detectors)
             flags = {}
             if row.get("zscore_anomaly", False):
                 flags["zscore"] = {"score": round(float(row.get("zscore_score", 0)), 4)}
-            if row.get("prophet_anomaly", False):
-                flags["prophet"] = {"score": round(float(row.get("prophet_score", 0)), 4)}
             if row.get("iforest_anomaly", False):
                 flags["iforest"] = {"score": round(float(row.get("iforest_score", 0)), 4)}
+            if row.get("iqr_anomaly", False):
+                flags["iqr"] = {"score": round(float(row.get("iqr_score", 0)), 4)}
 
-            # Calculate deviation percentage
+            # Deviation percentage
             predicted = float(row.get("rolling_mean_7d", 0)) or 0.01
             actual = float(row["actual_cost"])
             deviation_pct = round(((actual - predicted) / predicted) * 100, 2)
 
-            # Determine severity based on ensemble score
-            score = float(row.get("ensemble_score", 0))
-            if score >= 0.5:
-                severity = "CRITICAL"
-            elif score >= 0.3:
-                severity = "HIGH"
-            elif score >= 0.2:
-                severity = "MEDIUM"
-            else:
-                severity = "LOW"
+            # Severity from ensemble tiers (critical/high/medium)
+            severity = str(row.get("ensemble_severity", "MEDIUM")).upper()
 
-            import json
+            # SHAP: get summary string for this row
+            shap_summary = ""
+            top5 = shap_result.at[row_idx, "shap_top5"] if row_idx in shap_result.index else None
+            if top5:
+                shap_summary = format_shap_summary(top5)
+
+            # SHAP: store full JSON
+            shap_json = shap_result.at[row_idx, "shap_json"] if row_idx in shap_result.index else ""
+
+            # Store the SHAP summary + full JSON together
+            shap_features_payload = json.dumps({
+                "summary": shap_summary,
+                "top_features": top5 if top5 else [],
+                "full_shap": json.loads(shap_json) if shap_json else {},
+            })
+
             db.execute(insert_sql, {
                 "id": str(uuid.uuid4()),
                 "billing_date": str(row["billing_date"])[:10],
@@ -128,7 +147,8 @@ def run_detection(db: Session = Depends(get_db)):
                 "deviation_pct": deviation_pct,
                 "severity": severity,
                 "detector_flags": json.dumps(flags),
-                "confidence_score": round(score, 4),
+                "confidence_score": round(float(row.get("ensemble_score", 0)), 4),
+                "shap_features": shap_features_payload,
                 "status": "OPEN",
                 "detected_at": datetime.utcnow(),
             })
@@ -136,15 +156,17 @@ def run_detection(db: Session = Depends(get_db)):
 
         db.commit()
 
+        # Count severity tiers
+        sev_col = anomalies["ensemble_severity"].str.upper()
         return {
             "status": "success",
             "anomalies_detected": int(len(anomalies)),
             "anomalies_written": written,
+            "shap_computed": int((shap_result["shap_json"] != "").sum()),
             "severity_breakdown": {
-                "critical": int((anomalies["ensemble_score"] >= 0.5).sum()),
-                "high": int(((anomalies["ensemble_score"] >= 0.3) & (anomalies["ensemble_score"] < 0.5)).sum()),
-                "medium": int(((anomalies["ensemble_score"] >= 0.2) & (anomalies["ensemble_score"] < 0.3)).sum()),
-                "low": int((anomalies["ensemble_score"] < 0.2).sum()),
+                "critical": int((sev_col == "CRITICAL").sum()),
+                "high": int((sev_col == "HIGH").sum()),
+                "medium": int((sev_col == "MEDIUM").sum()),
             },
         }
 
@@ -154,7 +176,41 @@ def run_detection(db: Session = Depends(get_db)):
         return {"status": "error", "detail": str(e), "traceback": traceback.format_exc()}
 
 
-# ── Anomalies CRUD ─────────────────────────────────────
+# ── Explain ────────────────────────────────────────────────
+@app.get("/anomalies/{anomaly_id}/explain")
+def explain_anomaly(anomaly_id: str, db: Session = Depends(get_db)):
+    """Return SHAP-based feature attribution for a single anomaly."""
+    row = db.execute(
+        text("SELECT id, service_name, billing_date, actual_cost, severity, shap_features FROM anomalies WHERE id = :id"),
+        {"id": anomaly_id},
+    ).mappings().first()
+
+    if not row:
+        return {"error": "Anomaly not found"}
+
+    shap_raw = row.get("shap_features")
+    if not shap_raw:
+        return {
+            "anomaly_id": anomaly_id,
+            "shap_available": False,
+            "message": "SHAP values not yet computed. Run /detect/run first.",
+        }
+
+    shap_data = shap_raw if isinstance(shap_raw, dict) else json.loads(shap_raw)
+    return {
+        "anomaly_id": anomaly_id,
+        "service_name": row["service_name"],
+        "billing_date": str(row["billing_date"]),
+        "actual_cost": float(row["actual_cost"]),
+        "severity": row["severity"],
+        "shap_available": True,
+        "summary": shap_data.get("summary", ""),
+        "top_features": shap_data.get("top_features", []),
+        "all_features": shap_data.get("full_shap", {}),
+    }
+
+
+# ── Anomalies CRUD ─────────────────────────────────────────
 @app.get("/anomalies")
 def list_anomalies(
     severity: str = None,
@@ -200,8 +256,8 @@ def metrics_summary(db: Session = Depends(get_db)):
         SELECT
             COUNT(*) as total,
             COUNT(*) FILTER (WHERE severity = 'CRITICAL') as critical,
-            COUNT(*) FILTER (WHERE status = 'open') as open_count,
-            COALESCE(SUM(actual_cost - predicted_cost) FILTER (WHERE status = 'open'), 0) as exposure
+            COUNT(*) FILTER (WHERE status = 'OPEN') as open_count,
+            COALESCE(SUM(actual_cost - predicted_cost) FILTER (WHERE status = 'OPEN'), 0) as exposure
         FROM anomalies
     """)).mappings().first()
 
