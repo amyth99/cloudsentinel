@@ -51,7 +51,7 @@ async def run_ingestion():
 
 # ── Detection ──────────────────────────────────────────────
 @app.post("/detect/run")
-def run_detection(db: Session = Depends(get_db)):
+def run_detection(llm_limit: int = 20, db: Session = Depends(get_db)):
     """
     Run the ensemble anomaly detector on synthetic billing data,
     compute SHAP explanations, and write results to the anomalies table.
@@ -59,6 +59,7 @@ def run_detection(db: Session = Depends(get_db)):
     import pandas as pd
     from ml.ensemble import EnsembleDetector
     from ml.explainer import compute_shap_for_anomalies, format_shap_summary
+    from ml.llm_explainer import generate_llm_explanation
 
     try:
         # Load synthetic data
@@ -90,11 +91,13 @@ def run_detection(db: Session = Depends(get_db)):
                 id, billing_date, service_id, service_name, region,
                 actual_cost, predicted_cost, deviation_pct, severity,
                 detector_flags, confidence_score, shap_features,
+                llm_explanation, llm_remediation,
                 status, detected_at
             ) VALUES (
                 :id, :billing_date, :service_id, :service_name, :region,
                 :actual_cost, :predicted_cost, :deviation_pct, :severity,
                 :detector_flags, :confidence_score, :shap_features,
+                :llm_explanation, :llm_remediation,
                 :status, :detected_at
             )
         """)
@@ -136,6 +139,29 @@ def run_detection(db: Session = Depends(get_db)):
                 "full_shap": json.loads(shap_json) if shap_json else {},
             })
 
+            # Call LLM for first llm_limit anomalies only
+            if written < llm_limit:
+                anomaly_data = {
+                    "service_name": row.get("service_name", ""),
+                    "region": row["region"],
+                    "billing_date": str(row["billing_date"])[:10],
+                    "actual_cost": actual,
+                    "severity": severity,
+                    "anomaly_score": float(row.get("ensemble_score", 0)),
+                    "anomaly_type": ",".join(flags.keys()),
+                    "shap_values": shap_json if shap_json else None,
+                }
+                llm_result = generate_llm_explanation(anomaly_data)
+                # Ensure both fields are plain strings, not lists/dicts
+                if isinstance(llm_result["llm_remediation"], list):
+                    llm_result["llm_remediation"] = "\n".join(
+                        f"{i+1}. {step}" for i, step in enumerate(llm_result["llm_remediation"])
+                    )
+                if isinstance(llm_result["llm_explanation"], list):
+                    llm_result["llm_explanation"] = " ".join(llm_result["llm_explanation"])
+            else:
+                llm_result = {"llm_explanation": None, "llm_remediation": None}
+
             db.execute(insert_sql, {
                 "id": str(uuid.uuid4()),
                 "billing_date": str(row["billing_date"])[:10],
@@ -149,6 +175,8 @@ def run_detection(db: Session = Depends(get_db)):
                 "detector_flags": json.dumps(flags),
                 "confidence_score": round(float(row.get("ensemble_score", 0)), 4),
                 "shap_features": shap_features_payload,
+                "llm_explanation": llm_result["llm_explanation"],
+                "llm_remediation": llm_result["llm_remediation"],
                 "status": "OPEN",
                 "detected_at": datetime.utcnow(),
             })
@@ -208,7 +236,27 @@ def explain_anomaly(anomaly_id: str, db: Session = Depends(get_db)):
         "top_features": shap_data.get("top_features", []),
         "all_features": shap_data.get("full_shap", {}),
     }
+# ── LLM Explanation ────────────────────────────────────────
+@app.get("/anomalies/{anomaly_id}/llm")
+def get_llm_explanation(anomaly_id: str, db: Session = Depends(get_db)):
+    """Return LLM-generated explanation and remediation for a single anomaly."""
+    row = db.execute(
+        text("SELECT id, service_name, billing_date, severity, llm_explanation, llm_remediation FROM anomalies WHERE id = :id"),
+        {"id": anomaly_id},
+    ).mappings().first()
 
+    if not row:
+        return {"error": "Anomaly not found"}
+
+    return {
+        "anomaly_id": anomaly_id,
+        "service_name": row["service_name"],
+        "billing_date": str(row["billing_date"]),
+        "severity": row["severity"],
+        "llm_explanation": row["llm_explanation"],
+        "llm_remediation": row["llm_remediation"],
+        "llm_available": bool(row["llm_explanation"]),
+    }
 
 # ── Anomalies CRUD ─────────────────────────────────────────
 @app.get("/anomalies")
