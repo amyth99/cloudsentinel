@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { fetchSHAP, fetchLLM } from "../api";
+import { fetchSHAP, fetchLLM, fetchAnomalies } from "../api";
 import SeverityBadge from "../components/SeverityBadge";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell
@@ -8,16 +8,22 @@ import {
 
 export default function AnomalyDetail() {
   const { id } = useParams();
-  const [shap, setShap]     = useState(null);
-  const [llm, setLlm]       = useState(null);
+  const [shap, setShap]       = useState(null);
+  const [llm, setLlm]         = useState(null);
+  const [full, setFull]       = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError]   = useState(null);
+  const [error, setError]     = useState(null);
 
   // The SHAP endpoint returns the full anomaly record too
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchSHAP(id), fetchLLM(id)])
-      .then(([s, l]) => { setShap(s); setLlm(l); })
+    Promise.all([
+      fetchSHAP(id),
+      fetchLLM(id),
+      fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8000"}/anomalies/${id}`)
+        .then(r => r.json())
+    ])
+      .then(([s, l, full]) => { setShap(s); setLlm(l); setFull(full); })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [id]);
@@ -26,7 +32,7 @@ export default function AnomalyDetail() {
   if (error)   return <div style={{ padding: "2rem", color: "#fca5a5" }}>Error: {error}</div>;
 
   // shap response shape: { anomaly_id, service_name, region, billing_date, actual_cost, ... , top_features: [...] }
-  const a = shap || {};
+  const a = { ...(shap || {}), ...(full || {}) };
   const shapData = (a.top_features || []).map(f => ({
     name: (f.feature || "").replace(/_/g, " "),
     value: Math.abs(f.shap_value || 0),
