@@ -18,7 +18,7 @@ app = FastAPI(title="CloudSentinel API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://cloudsentinel-eight.vercel.app/",
+        "https://cloudsentinel-eight.vercel.app",
         "http://localhost:5173",
     ],
     allow_credentials=True,
