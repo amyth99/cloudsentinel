@@ -17,7 +17,11 @@ app = FastAPI(title="CloudSentinel API", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://cloudsentinel-eight.vercel.app/",
+        "http://localhost:5173",
+    ],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -263,7 +267,8 @@ def get_llm_explanation(anomaly_id: str, db: Session = Depends(get_db)):
 def list_anomalies(
     severity: str = None,
     status: str = None,
-    limit: int = 50,
+    limit: int = 500,
+    offset: int = 0,
     db: Session = Depends(get_db),
 ):
     """List detected anomalies with optional filters."""
@@ -271,14 +276,15 @@ def list_anomalies(
     params = {}
 
     if severity:
-        query += " AND severity = :severity"
+        query += " AND UPPER(severity) = UPPER(:severity)"
         params["severity"] = severity
     if status:
         query += " AND status = :status"
         params["status"] = status
 
-    query += " ORDER BY confidence_score DESC LIMIT :limit"
+    query += " ORDER BY detected_at DESC LIMIT :limit OFFSET :offset"
     params["limit"] = limit
+    params["offset"] = offset
 
     rows = db.execute(text(query), params).mappings().all()
     return {"anomalies": [dict(r) for r in rows], "total": len(rows)}
