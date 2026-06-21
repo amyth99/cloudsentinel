@@ -1,0 +1,21 @@
+anomaly_type,detector,n_true,n_detected,recall
+correlated_multi,Z-score,11,4,0.36363636363636365
+correlated_multi,IQR,11,5,0.45454545454545453
+correlated_multi,Isolation Forest,11,3,0.2727272727272727
+correlated_multi,Ensemble,11,6,0.5454545454545454
+gradual_drift,Z-score,173,2,0.011560693641618497
+gradual_drift,IQR,173,7,0.04046242774566474
+gradual_drift,Isolation Forest,173,8,0.046242774566473986
+gradual_drift,Ensemble,173,7,0.04046242774566474
+periodic_break,Z-score,33,0,0.0
+periodic_break,IQR,33,1,0.030303030303030304
+periodic_break,Isolation Forest,33,1,0.030303030303030304
+periodic_break,Ensemble,33,1,0.030303030303030304
+sudden_spike,Z-score,13,7,0.5384615384615384
+sudden_spike,IQR,13,9,0.6923076923076923
+sudden_spike,Isolation Forest,13,9,0.6923076923076923
+sudden_spike,Ensemble,13,9,0.6923076923076923
+sustained_elevation,Z-score,159,12,0.07547169811320754
+sustained_elevation,IQR,159,40,0.25157232704402516
+sustained_elevation,Isolation Forest,159,22,0.13836477987421383
+sustained_elevation,Ensemble,159,40,0.25157232704402516

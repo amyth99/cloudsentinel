@@ -1,0 +1,8 @@
+metric,value
+accuracy_mean,3.0555555555555554
+accuracy_std,0.9839989676081821
+specificity_mean,3.638888888888889
+specificity_std,0.8333333333333335
+actionability_mean,3.4166666666666665
+actionability_std,0.5542047068934521
+n_scored,36.0

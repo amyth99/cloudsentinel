@@ -1,0 +1,13 @@
+metric,value
+n_scored,36.0
+overall_mean,2.4722222222222223
+overall_std,0.6087979308727327
+count_score_1,2.0
+count_score_2,15.0
+count_score_3,19.0
+mean_(no anomaly),2.5
+mean_correlated_multi,2.8333333333333335
+mean_gradual_drift,2.3333333333333335
+mean_periodic_break,2.3333333333333335
+mean_sudden_spike,3.0
+mean_sustained_elevation,1.8333333333333333
