@@ -16,6 +16,13 @@ const METRICS = [
 // sample_llm.csv is 15/36 = 41.7%. Set the canonical value here.
 const LLM_DIRECTION_ERROR_PCT = 47.2;
 
+// --- Calendar range of the (date-shifted) live data. ---
+// After running the date-shift, set this to match the DB:
+//   SELECT MIN(billing_date), MAX(billing_date) FROM anomalies;
+// Default assumes the shift landed the latest record ~5 days before today
+// (target_end = CURRENT_DATE - 5). If you used a different target, edit this line.
+const DATA_DATE_RANGE = "Jul 2025 – Jul 2026 (365 days)";
+
 const FINDINGS = [
   {
     title: "RQ1 · Detection accuracy",
@@ -35,7 +42,7 @@ const FINDINGS = [
   {
     title: "Dataset",
     color: "#f97316",
-    body: `10,950 synthetic billing records · 10 Azure services · 3 regions · Apr 2024–Apr 2025 (365 days). Aggregated to 3,650 service-day pairs. 490 row-level anomaly labels (4.47%) collapse to 389 unique anomalous pairs across five types: gradual_drift, sustained_elevation, periodic_break, sudden_spike, correlated_multi.`,
+    body: `10,950 synthetic billing records · 10 Azure services · 3 regions · ${DATA_DATE_RANGE}. Aggregated to 3,650 service-day pairs. 490 row-level anomaly labels (4.47%) collapse to 389 unique anomalous pairs across five types: gradual_drift, sustained_elevation, periodic_break, sudden_spike, correlated_multi.`,
   },
 ];
 
