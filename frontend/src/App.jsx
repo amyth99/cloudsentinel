@@ -28,16 +28,38 @@ function Nav() {
   );
 }
 
+function Footer() {
+  return (
+    <footer style={{
+      borderTop: "1px solid #1a1a2e",
+      padding: "1.25rem 2rem",
+      textAlign: "center",
+      lineHeight: 1.6,
+      marginTop: "1rem"
+    }}>
+      <div style={{ color: "#64748b", fontSize: "0.74rem", fontWeight: 500 }}>
+        Amith Geo Jose (202217B2017)
+      </div>
+      <div style={{ color: "#475569", fontSize: "0.7rem" }}>
+        Capstone Project
+      </div>
+    </footer>
+  );
+}
+
 export default function App() {
   return (
-    <div style={{ minHeight: "100vh", background: "#0d0d1a" }}>
+    <div style={{ minHeight: "100vh", background: "#0d0d1a", display: "flex", flexDirection: "column" }}>
       <BrowserRouter>
         <Nav />
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/anomalies/:id" element={<AnomalyDetail />} />
-          <Route path="/evaluation" element={<Evaluation />} />
-        </Routes>
+        <div style={{ flex: 1 }}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/anomalies/:id" element={<AnomalyDetail />} />
+            <Route path="/evaluation" element={<Evaluation />} />
+          </Routes>
+        </div>
+        <Footer />
       </BrowserRouter>
     </div>
   );
