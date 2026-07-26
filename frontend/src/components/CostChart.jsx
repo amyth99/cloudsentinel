@@ -56,12 +56,13 @@ export default function CostChart({ anomalies }) {
   if (data.length === 0) return null;
 
   return (
-    <div style={{
+    <div className="cs-card" style={{
       background: "#1e1e2e",
       borderRadius: "10px",
+      border: "1px solid #23233a",
       padding: "1.5rem 1.25rem 1rem",
       marginBottom: "1.5rem",
-      boxShadow: "0 2px 8px rgba(0,0,0,0.3)"
+      animationDelay: "0.1s"
     }}>
       <div style={{
         color: "#c7d2fe",
@@ -69,7 +70,7 @@ export default function CostChart({ anomalies }) {
         marginBottom: "1.25rem",
         fontSize: "0.9rem"
       }}>
-        Anomalous Cost Over Time — Top 4 Services (weekly)
+        Anomalous cost over time — top 4 services (weekly)
       </div>
 
       <ResponsiveContainer width="100%" height={280}>

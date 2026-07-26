@@ -31,7 +31,7 @@ export default function AnomalyTable({ anomalies }) {
 
   const th = (label, col) => (
     <th onClick={() => toggleSort(col)} style={{
-      padding: "8px 12px", color: "#888", fontWeight: 500, fontSize: "0.78rem",
+      padding: "8px 12px", color: sortCol === col ? "#a5b4fc" : "#94a3b8", fontWeight: 500, fontSize: "0.78rem",
       textAlign: "left", borderBottom: "1px solid #2a2a3e", cursor: "pointer",
       userSelect: "none", whiteSpace: "nowrap"
     }}>
@@ -40,15 +40,15 @@ export default function AnomalyTable({ anomalies }) {
   );
 
   return (
-    <div style={{ background: "#1e1e2e", borderRadius: "10px", padding: "1.25rem" }}>
+    <div className="cs-card" style={{ background: "#1e1e2e", borderRadius: "10px", border: "1px solid #23233a", padding: "1.25rem", animationDelay: "0.15s" }}>
       {/* toolbar */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
         <span style={{ color: "#c7d2fe", fontWeight: 600, fontSize: "0.9rem" }}>
           Anomalies <span style={{ color: "#555", fontWeight: 400 }}>({total})</span>
         </span>
         <select value={severity} onChange={e => { setSev(e.target.value); setPage(0); }}
-          style={{ background: "#13131f", color: "#ccc", border: "1px solid #333", borderRadius: "6px", padding: "4px 10px", fontSize: "0.8rem" }}>
-          <option value="all">All Severity</option>
+          style={{ background: "#13131f", color: "#ccc", border: "1px solid #333", borderRadius: "6px", padding: "5px 10px", fontSize: "0.8rem", cursor: "pointer" }}>
+          <option value="all">All severity</option>
           <option value="critical">Critical</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>
@@ -63,7 +63,7 @@ export default function AnomalyTable({ anomalies }) {
               {th("Date", "billing_date")}
               {th("Service", "service_name")}
               {th("Region", "region")}
-              {th("Actual Cost", "actual_cost")}
+              {th("Actual cost", "actual_cost")}
               {th("Deviation %", "deviation_pct")}
               {th("Severity", "severity")}
               {th("Confidence", "confidence_score")}
@@ -72,15 +72,14 @@ export default function AnomalyTable({ anomalies }) {
           <tbody>
             {rows.map(a => (
               <tr key={a.id}
+                className="cs-row"
                 onClick={() => navigate(`/anomalies/${a.id}`)}
-                style={{ cursor: "pointer", borderBottom: "1px solid #1a1a2e" }}
-                onMouseEnter={e => e.currentTarget.style.background = "#2a2a3e"}
-                onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                style={{ cursor: "pointer", borderBottom: "1px solid #1a1a2e" }}>
                 <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{(a.billing_date || "").slice(0, 10)}</td>
                 <td style={{ padding: "9px 12px", color: "#a5b4fc", fontWeight: 500 }}>{a.service_name}</td>
                 <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{a.region}</td>
                 <td style={{ padding: "9px 12px", color: "#e2e8f0" }}>${(a.actual_cost || 0).toFixed(2)}</td>
-                <td style={{ padding: "9px 12px", color: (a.deviation_pct || 0) > 50 ? "#ef4444" : "#94a3b8" }}>
+                <td style={{ padding: "9px 12px", color: (a.deviation_pct || 0) > 50 ? "#f87171" : "#94a3b8" }}>
                   {(a.deviation_pct || 0).toFixed(1)}%
                 </td>
                 <td style={{ padding: "9px 12px" }}><SeverityBadge severity={a.severity} /></td>
@@ -106,6 +105,6 @@ export default function AnomalyTable({ anomalies }) {
 }
 
 const btnStyle = {
-  background: "#13131f", color: "#888", border: "1px solid #333",
-  borderRadius: "4px", padding: "3px 10px", cursor: "pointer", fontSize: "0.78rem"
+  background: "#13131f", color: "#94a3b8", border: "1px solid #333",
+  borderRadius: "4px", padding: "4px 10px", cursor: "pointer", fontSize: "0.78rem"
 };
