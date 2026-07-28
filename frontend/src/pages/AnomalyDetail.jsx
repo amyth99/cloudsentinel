@@ -3,7 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { fetchSHAP, fetchLLM } from "../api";
 import SeverityBadge from "../components/SeverityBadge";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer
 } from "recharts";
 
 function Styles() {
@@ -114,12 +114,11 @@ export default function AnomalyDetail() {
       {/* SHAP chart */}
       {shapData.length > 0 && (
         <div className="cs-card" style={{ ...cardBase, marginBottom: "1.5rem", animationDelay: "0.05s" }}>
-          <div style={{ color: "#c7d2fe", fontWeight: 600, fontSize: "0.9rem", marginBottom: "0.4rem" }}>
-            SHAP feature attribution
+          <div style={{ color: "#c7d2fe", fontWeight: 600, fontSize: "0.9rem", marginBottom: "0.3rem" }}>
+            What drove this detection
           </div>
-          <div style={{ color: "#64748b", fontSize: "0.74rem", marginBottom: "1rem", display: "flex", gap: "1.25rem" }}>
-            <span><span style={{ color: "#ef4444" }}>●</span> pushed anomaly score up</span>
-            <span><span style={{ color: "#10b981" }}>●</span> pushed it down</span>
+          <div style={{ color: "#64748b", fontSize: "0.74rem", marginBottom: "1rem" }}>
+            Top features by contribution magnitude (|SHAP|). Longer bars had more influence on the model's decision to flag this anomaly.
           </div>
           <ResponsiveContainer width="100%" height={Math.max(160, shapData.length * 38)}>
             <BarChart data={shapData} layout="vertical" margin={{ left: 10, right: 24, top: 4, bottom: 4 }}>
@@ -128,13 +127,9 @@ export default function AnomalyDetail() {
               <Tooltip
                 cursor={{ fill: "rgba(99,102,241,0.08)" }}
                 contentStyle={{ background: "#13131f", border: "1px solid #333", borderRadius: "6px", color: "#e2e8f0", fontSize: "0.8rem" }}
-                formatter={(v, _, props) => [`${props.payload.raw >= 0 ? "+" : ""}${props.payload.raw.toFixed(4)}`, "SHAP value"]}
+                formatter={(v) => [Number(v).toFixed(4), "Contribution (|SHAP|)"]}
               />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                {shapData.map((d, i) => (
-                  <Cell key={i} fill={d.raw >= 0 ? "#ef4444" : "#10b981"} />
-                ))}
-              </Bar>
+              <Bar dataKey="value" fill="#6366f1" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
