@@ -123,7 +123,7 @@ export default function AnomalyDetail() {
           <ResponsiveContainer width="100%" height={Math.max(160, shapData.length * 38)}>
             <BarChart data={shapData} layout="vertical" margin={{ left: 10, right: 24, top: 4, bottom: 4 }}>
               <XAxis type="number" tick={{ fill: "#64748b", fontSize: 10 }} axisLine={{ stroke: "#2a2a3e" }} tickLine={false} />
-              <YAxis dataKey="name" type="category" tick={{ fill: "#cbd5e1", fontSize: 11 }} width={150} axisLine={false} tickLine={false} />
+              <YAxis dataKey="name" type="category" interval={0} tick={{ fill: "#cbd5e1", fontSize: 11 }} width={150} axisLine={false} tickLine={false} />
               <Tooltip
                 cursor={{ fill: "rgba(99,102,241,0.08)" }}
                 contentStyle={{ background: "#13131f", border: "1px solid #333", borderRadius: "6px", color: "#e2e8f0", fontSize: "0.8rem" }}
